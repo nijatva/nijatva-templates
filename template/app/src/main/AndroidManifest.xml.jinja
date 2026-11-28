@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Zero permissions by default. Add only what this app's class allows
+      (SECURITY-POLICY.md 2.4). tools/check-permissions.py fails the build for anything
+      outside the allow-list, and njqa fails the APK for anything on the NEVER list.
+{% if app_class == 'browser' %}
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+{% endif %}
+{% if app_class == 'media' %}
+      media class may hold: READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_AUDIO,
+      READ_MEDIA_VISUAL_USER_SELECTED, CAMERA, RECORD_AUDIO, POST_NOTIFICATIONS.
+      Example, uncomment when the app needs it:
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+{% elif app_class == 'phone' %}
+      phone class may hold: READ_CONTACTS, WRITE_CONTACTS, CALL_PHONE, READ_PHONE_STATE,
+      READ_CALL_LOG, READ_SMS, SEND_SMS, RECEIVE_SMS, POST_NOTIFICATIONS, VIBRATE.
+      Only as the default handler for the role it declares.
+{% elif app_class == 'vault' %}
+      vault class may hold: USE_BIOMETRIC, USE_FINGERPRINT, QUERY_ALL_PACKAGES,
+      POST_NOTIFICATIONS. No INTERNET, ever.
+{% else %}
+      utility class: storage goes through SAF, so no storage permission is needed.
+      Never INTERNET, location or contacts.
+{% endif %}
+    -->
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Nijatva">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,12 @@
+# The other variant, and an unpinned certificate: builds, must refuse to publish.
+app_name: Notes
+slug: notes
+app_class: utility
+ui_framework: java-view
+package_prefix: com.nijatva
+version_name: 0.2.0
+icon_set: notes
+signing_cert_sha256: ""
+design_ref: main
+suite_ref: main
+qa_ref: main

@@ -1,0 +1,98 @@
+name: template-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repo:
+    name: this repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Every action is pinned to a commit
+        run: python3 tools/check-action-pins.py .github/workflows
+
+      - name: No binary except the Gradle wrapper
+        run: bash template/tools/check-policy.sh
+
+      - name: The committed wrapper jar is the one the digest names
+        run: |
+          want=$(cut -d' ' -f1 pins/gradle-wrapper.jar.sha256)
+          have=$(sha256sum template/gradle/wrapper/gradle-wrapper.jar | cut -d' ' -f1)
+          if [ "$want" != "$have" ]; then
+            echo "::error::template/gradle/wrapper/gradle-wrapper.jar is $have, pins/ says $want"
+            exit 1
+          fi
+          echo "wrapper jar matches pins/gradle-wrapper.jar.sha256"
+
+      - name: Every python file compiles
+        run: python3 -m compileall -q tools template/tools tests
+
+      - name: copier.yml is valid YAML and every question has a help line
+        run: |
+          pip install --quiet pyyaml
+          python3 - <<'PY'
+          import yaml, sys
+          d = yaml.safe_load(open("copier.yml"))
+          questions = {k: v for k, v in d.items() if not k.startswith("_")}
+          missing = [k for k, v in questions.items() if not isinstance(v, dict) or "help" not in v]
+          print(f"{len(questions)} questions")
+          if missing:
+              print(f"::error::no help text: {missing}")
+              sys.exit(1)
+          PY
+
+  policy-sync:
+    name: policy is generated, not typed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          repository: nijatva/nijatva-qa
+          path: .njqa
+      - name: policy/*.json matches njqa.py
+        run: python3 tools/sync-policy.py --njqa .njqa --check
+
+  render:
+    name: render ${{ matrix.case }}
+    needs: repo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [clock-compose, notes-javaview]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install copier
+        run: pip install --quiet "copier>=9.4"
+      - name: Generate a real app from this template and run its gates
+        run: python3 tools/verify-template.py "tests/cases/${{ matrix.case }}.yml"
+      - name: The generated app must not carry a stray variant directory
+        run: |
+          d=$(mktemp -d)
+          copier copy --trust --defaults --data-file "tests/cases/${{ matrix.case }}.yml" . "$d"
+          for v in compose java-view; do
+            if [ -e "$d/$v" ]; then echo "::error::$v left in the generated app"; exit 1; fi
+          done
+          echo "no variant directory left behind"

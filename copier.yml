@@ -1,0 +1,231 @@
+# copier.yml — nijatva-templates
+# A new Nijatva app, correct on its first commit: signed release CI, policy checks,
+# the suite's look, and no banned dependency. Not a good app — a correct start.
+
+_min_copier_version: "9.4.0"
+_templates_suffix: ".jinja"
+_subdirectory: template
+_answers_file: ".copier-answers.yml"
+
+_message_before_copy: |
+  nijatva-templates: generating a Nijatva app.
+  Needs python3, git and network — generation clones nijatva-design at the ref you chose
+  and resolves the nijatva-suite / nijatva-qa refs.
+
+_message_after_copy: |
+  Generated {{ _copier_conf.dst_path }}.
+  Next, in that directory:
+    export GITHUB_ACTOR=<you> GITHUB_TOKEN=<token with read:packages>
+    ./gradlew :app:assembleDebug
+    git remote add origin https://github.com/nijatva/nijatva-{{ slug }}.git && git push -u origin main
+  Then set the three repository secrets — KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_PASSWORD —
+  and read docs/RELEASE-CHECKLIST.md before the first tag.
+  {% if app_class == 'vault' %}
+  VAULT: this app is the stated exception. FLAG_SECURE on every screen, no INTERNET permission,
+  an AndroidKeyStore-backed AES-GCM key, and a biometric gate. The template cannot check the last one.
+  {% endif %}
+  {% if not signing_cert_sha256 %}
+  SIGNING: no certificate pinned. The app builds, but `release` refuses to publish until you set
+  signing_cert_sha256 (copier update --data signing_cert_sha256=<hex>).
+  {% endif %}
+  {% if not gradle_distribution_sha256 %}
+  WRAPPER: gradle_distribution_sha256 is empty, so the policy job will fail until you paste it.
+    curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip.sha256
+  Paste the 64 hex into gradle/wrapper/gradle-wrapper.properties as distributionSha256Sum.
+  {% endif %}
+
+# Exactly one variant survives. tools/flatten-variant.py is what actually enforces it;
+# these patterns only save a copy.
+_exclude:
+  - "{% if ui_framework != 'compose' %}compose{% endif %}"
+  - "{% if ui_framework != 'java-view' %}java-view{% endif %}"
+
+# App-owned files. Never overwritten on `copier update`. This list IS the update contract.
+_skip_if_exists:
+  - "app/src/main/java/**"
+  - "app/src/main/kotlin/**"
+  - "app/src/main/res/layout/**"
+  - "app/src/main/res/values/strings.xml"
+  - "docs/DECISIONS.md"
+  - "README.md"
+
+_tasks:
+  # 1. clone nijatva-design at the requested ref into .design/
+  - "bash tools/fetch-design.sh {{ design_ref }}"
+  # 2. resolve every ref to a 40-char commit, check icons/<set> exists, write the lock file
+  - "python3 tools/pin-lock.py --design-dir .design --suite {{ suite_ref }} --qa {{ qa_ref }} --icon-set {{ icon_set }}"
+  # 3. copy the 11 design files in, so the app is in sync at birth
+  - "python3 tools/check-design-sync.py --design-dir .design --write"
+  # 4. move the chosen variant to the repo root and delete both variant dirs
+  - "python3 tools/flatten-variant.py {{ ui_framework }}"
+  # 5. the generated app must pass its own policy before it has a first commit
+  - "bash tools/check-policy.sh"
+  - "python3 tools/check-permissions.py --manifest app/src/main/AndroidManifest.xml --class {{ app_class }}"
+  # 6. first commit — `copier update` needs a git repo and a clean tree
+  - "bash tools/init-repo.sh nijatva-{{ slug }}"
+
+# Version jumps that need code, not a merge. Keep the command idempotent.
+_migrations:
+  - version: v1.1.0
+    when: "{{ _stage == 'before' }}"
+    command: ["python3", "tools/migrate-v1_1_0.py"]
+
+# ---------------------------------------------------------------- questions
+
+app_name:
+  type: str
+  help: >-
+    Display name, without the "Nijatva " prefix. The launcher label becomes
+    "Nijatva <app_name>". Title case, 1-24 characters.
+  default: Clock
+  validator: >-
+    {% if not (app_name | regex_search('^[A-Z][A-Za-z0-9]*( [A-Z0-9][A-Za-z0-9]*)*$')) %}
+    app_name must start with a capital letter and use letters, digits and single spaces only.
+    {% elif app_name | length > 24 %}
+    app_name must be 24 characters or fewer, so "Nijatva " + the name fits a launcher label.
+    {% endif %}
+
+slug:
+  type: str
+  help: >-
+    Repository and package suffix: repo nijatva-<slug>, package <package_prefix>.<slug>.
+    Lowercase a-z and 0-9, 2-20 characters, starting with a letter.
+    LOCKED at the first release — changing it breaks the update path for every installed user.
+  default: clock
+  validator: >-
+    {% if not (slug | regex_search('^[a-z][a-z0-9]{1,19}$')) %}
+    slug must be 2-20 characters: lowercase a-z and 0-9, starting with a letter.
+    {% elif slug in ['app','res','java','kotlin','docs','tools','gradle','build','settings','main','test','debug','release','android','data','core','design','suite','qa','templates','index','system','library','internal','support','nijatva','signature','policy','pins','compose','view'] %}
+    slug "{{ slug }}" is a reserved directory, Gradle task or resource name.
+    {% endif %}
+
+app_class:
+  type: str
+  choices:
+    - utility
+    - media
+    - phone
+    - browser
+    - vault
+  default: utility
+  help: >-
+    Decides the permission allow-list the build enforces (SECURITY-POLICY.md 2.4 and njqa's
+    ALLOWED table). A wrong class is a policy violation CI catches, not a preference.
+      utility  Calculator, Clock, Notes, QR, PDF, Device Info, Expenses, Tasks, Keyboard
+               — storage through SAF, never INTERNET, location or contacts
+      media    Gallery, Photos, Camera, Music, Video — READ_MEDIA_*, CAMERA
+      phone    Dialer, Contacts, Messages — contacts/SMS/call, only as default handler
+      browser  Browser — INTERNET, optional POST_NOTIFICATIONS
+      vault    Vault, WorkSpace — biometrics, QUERY_ALL_PACKAGES, no INTERNET
+
+ui_framework:
+  type: str
+  choices:
+    - compose
+    - java-view
+  default: compose
+  help: >-
+    compose = Kotlin + Jetpack Compose (the reference stack: AGP 8.7.2, Kotlin 2.0.21).
+    java-view = Java + XML layouts (AppCompat / Material views).
+    React Native is not an option: Vault is the one stated exception and it is a repo of its own.
+
+package_prefix:
+  type: str
+  choices:
+    - in.nijatva
+    - com.nijatva
+  default: in.nijatva
+  help: >-
+    in.nijatva is the policy default (RELEASE-POLICY.md 2); com.nijatva is what the four indexed
+    apps use and is the fallback the policy allows. The package is locked at first release.
+
+version_name:
+  type: str
+  default: "0.1.0"
+  help: "The first versionName. versionCode starts at 1; the tag will be v<version_name>."
+  validator: >-
+    {% if not (version_name | regex_search('^[0-9]+\.[0-9]+\.[0-9]+$')) %}
+    version_name must be MAJOR.MINOR.PATCH — RELEASE-POLICY.md 2 forbids two-part and dated versions.
+    {% endif %}
+
+icon_set:
+  type: str
+  default: "clock"
+  help: >-
+    The set to copy from nijatva-design/icons/. 31 sets exist today. Checked against the pinned
+    design commit during generation, so a typo fails immediately instead of at the first build.
+  validator: >-
+    {% if not (icon_set | regex_search('^[a-z][a-z0-9]*$')) %}
+    icon_set must be a lowercase directory name under nijatva-design/icons/.
+    {% endif %}
+
+signing_cert_sha256:
+  type: str
+  default: ""
+  help: >-
+    SHA-256 of the signing certificate this app pins, 64 lowercase hex. Per app, never
+    organisation-wide — the index holds two certificates today (RELEASE-POLICY.md 4).
+    Known values:
+      32ef7fb704c1ad0666a0177dd69d81167797963d45297e1b06523bedf1d5927d  CN=Vasudev Dangaya, O=Nijatva Photo Editor
+      728f28ac5f8766cbf804cb05eaf95a98e858883f784ba85c90a16217e98620d9  CN=MyDialer, OU=Vasudev, O=Vasudev
+    Empty is allowed and fails closed: the app builds, the release job refuses to publish.
+  validator: >-
+    {% if signing_cert_sha256 and not (signing_cert_sha256 | regex_search('^[0-9a-f]{64}$')) %}
+    signing_cert_sha256 must be 64 lowercase hex characters, or empty.
+    {% endif %}
+
+gradle_distribution_sha256:
+  type: str
+  default: ""
+  help: >-
+    The official checksum of the Gradle distribution, so the committed wrapper jar cannot be
+    swapped silently (SECURITY-POLICY.md 2.2). Get it with:
+      curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip.sha256
+    Left empty, the policy job fails until it is filled — that is deliberate.
+  validator: >-
+    {% if gradle_distribution_sha256 and not (gradle_distribution_sha256 | regex_search('^[0-9a-f]{64}$')) %}
+    gradle_distribution_sha256 must be 64 lowercase hex characters, or empty.
+    {% endif %}
+
+design_ref:
+  type: str
+  default: "main"
+  help: >-
+    The nijatva-design commit to pin. `main` is resolved to a 40-character SHA during
+    generation and written to the lock file; the lock file never keeps a branch name.
+  validator: >-
+    {% if not (design_ref | regex_search('^(main|[0-9a-f]{40})$')) %}
+    design_ref must be `main` or a full 40-character commit SHA.
+    {% endif %}
+
+suite_ref:
+  type: str
+  default: "main"
+  help: "The nijatva-suite commit whose policies this app is generated against."
+  validator: >-
+    {% if not (suite_ref | regex_search('^(main|[0-9a-f]{40})$')) %}
+    suite_ref must be `main` or a full 40-character commit SHA.
+    {% endif %}
+
+qa_ref:
+  type: str
+  default: "main"
+  help: >-
+    The nijatva-qa commit whose reusable workflow this app calls. Pinned in build.yml as a
+    full SHA, because a reusable workflow is a `uses:` and RELEASE-POLICY.md 5 runs it every build.
+  validator: >-
+    {% if not (qa_ref | regex_search('^(main|[0-9a-f]{40})$')) %}
+    qa_ref must be `main` or a full 40-character commit SHA.
+    {% endif %}
+
+vault_ack:
+  type: bool
+  default: false
+  when: "{{ app_class == 'vault' }}"
+  help: >-
+    Vault is the suite's stated exception. Confirm you accept the extra rules: FLAG_SECURE on
+    every screen, no INTERNET permission, AES-GCM with an AndroidKeyStore key, no plaintext at rest.
+  validator: >-
+    {% if app_class == 'vault' and not vault_ack %}
+    A vault app needs this acknowledgement — SECURITY-POLICY.md 2.3 and 2.4 apply in full.
+    {% endif %}

@@ -1,0 +1,18 @@
+package {{ package_prefix }}.{{ slug }};
+
+import android.os.Bundle;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import {{ package_prefix }}.{{ slug }}.ui.PrivacyBanner;
+
+public class MainActivity extends AppCompatActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+        // The banner stays on every screen that shows app data: it is a promise, not decoration.
+        PrivacyBanner.attach(this, findViewById(R.id.privacy_banner));
+    }
+}

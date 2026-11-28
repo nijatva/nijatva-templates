@@ -1,0 +1,9 @@
+.design/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+nijatva-release.keystore
+*.keystore
+*.jks
+local.properties

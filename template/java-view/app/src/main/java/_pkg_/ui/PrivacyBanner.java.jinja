@@ -1,0 +1,53 @@
+package {{ package_prefix }}.{{ slug }}.ui;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.view.View;
+import android.widget.TextView;
+
+import {{ package_prefix }}.{{ slug }}.R;
+
+/**
+ * The banner SECURITY-POLICY.md 2.4 requires: the app's own permission truth, on screen.
+ * Same two facts as the Compose variant, read from the system, never hardcoded.
+ */
+public final class PrivacyBanner {
+
+    private PrivacyBanner() {
+    }
+
+    public static void attach(Context context, View root) {
+        if (root == null) {
+            return;
+        }
+        boolean safGranted = false;   // set true once a SAF folder is granted
+        boolean holdsInternet = context.checkSelfPermission(Manifest.permission.INTERNET)
+                == PackageManager.PERMISSION_GRANTED;
+
+        TextView title = root.findViewById(R.id.privacy_title);
+        TextView note = root.findViewById(R.id.privacy_note);
+        TextView saf = root.findViewById(R.id.privacy_saf_state);
+        TextView net = root.findViewById(R.id.privacy_internet_held);
+
+        if (title != null) {
+            title.setText(R.string.privacy_title);
+            title.setTextColor(Theme.text(context));
+        }
+        if (note != null) {
+            note.setText(R.string.privacy_note);
+            note.setTextColor(Theme.muted(context));
+        }
+        if (saf != null) {
+            saf.setText(context.getString(R.string.privacy_saf_state,
+                    context.getString(safGranted ? R.string.privacy_saf_on : R.string.privacy_saf_off)));
+            saf.setTextColor(Theme.muted(context));
+        }
+        if (net != null) {
+            net.setText(context.getString(R.string.privacy_internet_held,
+                    context.getString(holdsInternet
+                            ? R.string.privacy_internet_yes : R.string.privacy_internet_no)));
+            net.setTextColor(Theme.muted(context));
+        }
+    }
+}

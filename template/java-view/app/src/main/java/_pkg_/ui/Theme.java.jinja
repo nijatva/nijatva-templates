@@ -1,0 +1,37 @@
+package {{ package_prefix }}.{{ slug }}.ui;
+
+import android.content.Context;
+
+import {{ package_prefix }}.{{ slug }}.R;
+
+/**
+ * Colours come from the nijatva-design tokens (res/values/colors.xml and
+ * values-night/colors.xml, both copied from nijatva-design). Nothing is written here:
+ * the suite's look lives upstream, and tools/check-design-sync.py keeps it that way.
+ */
+public final class Theme {
+
+    private Theme() {
+    }
+
+    public static int background(Context context) {
+        return context.getColor(R.color.nj_bg);
+    }
+
+    public static int surface(Context context) {
+        return context.getColor(R.color.nj_surface);
+    }
+
+    public static int text(Context context) {
+        return context.getColor(R.color.nj_text);
+    }
+
+    public static int muted(Context context) {
+        return context.getColor(R.color.nj_text_muted);
+    }
+
+    public static int accent(Context context) {
+        // The accent the user picked in the signature Appearance screen, if any.
+        return com.nijatva.signature.SignatureTheme.accent(context);
+    }
+}

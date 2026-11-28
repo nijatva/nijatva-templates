@@ -1,0 +1,10 @@
+# Resolved action tags -> commit SHAs. The only source for every `uses:` line.
+# Regenerate with: python3 tools/update-action-pins.py
+# Resolved 2026-11-28.
+actions:
+  actions/checkout: { tag: "v7.0.1", sha: "3d3c42e5aac5ba805825da76410c181273ba90b1" }
+  actions/setup-java: { tag: "v6.3.0", sha: "d1374f8ac74474200d16ef8ecee22c7ae7a51880" }
+  actions/setup-python: { tag: "v7.1.0", sha: "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" }
+  actions/upload-artifact: { tag: "v7.0.2", sha: "cf430e030ddbb5b0abf93d22962f4752f3646cd9" }
+  actions/download-artifact: { tag: "v8.0.2", sha: "9000827ccba6bdab643e8b6fd33ac0654aef8333" }
+  gradle/actions: { tag: "v6.4.1", sha: "8da46b539cd8fe6ab27ca75128919a18d757604c" }

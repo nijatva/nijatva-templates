@@ -1,0 +1,12 @@
+# A plain utility app on Compose — the default path.
+app_name: Clock
+slug: clock
+app_class: utility
+ui_framework: compose
+package_prefix: in.nijatva
+version_name: 0.1.0
+icon_set: clock
+signing_cert_sha256: 32ef7fb704c1ad0666a0177dd69d81167797963d45297e1b06523bedf1d5927d
+design_ref: main
+suite_ref: main
+qa_ref: main
