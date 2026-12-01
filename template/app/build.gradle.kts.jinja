@@ -4,16 +4,11 @@ plugins {
 {% if ui_framework == 'compose' %}
     id("org.jetbrains.kotlin.plugin.compose")
 {% endif %}
-    id("in.nijatva.no-gms-check") version "0.1.0"
-}
-
+    
 android {
     namespace = "{{ package_prefix }}.{{ slug }}"
     compileSdk = 35
     buildToolsVersion = "35.0.0"
-
-    defaultConfig {
-        applicationId = "{{ package_prefix }}.{{ slug }}"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
