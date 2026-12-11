@@ -176,7 +176,9 @@ signing_cert_sha256:
 
 gradle_distribution_sha256:
   type: str
-  default: ""
+  # gradle-8.9-bin.zip, from https://services.gradle.org/distributions/gradle-8.9-bin.zip.sha256
+  # Pinned so a rendered project's wrapper can verify the download without editing anything.
+  default: "d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab"
   help: >-
     The official checksum of the Gradle distribution, so the committed wrapper jar cannot be
     swapped silently (SECURITY-POLICY.md 2.2). Get it with:
