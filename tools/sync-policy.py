@@ -74,12 +74,22 @@ def main() -> int:
         print(f"sync-policy: no njqa.py at {args.njqa}", file=sys.stderr)
         return 2
 
+    def payload(text: str) -> dict:
+        """The JSON without its $comment.
+
+        The header records the njatva-qa commit it was generated from, so it changes on every
+        njqa commit even when the policy itself is identical. Comparing it made the check fail
+        for a reason that is not a policy change.
+        """
+        data = json.loads(text or "{}")
+        data.pop("$comment", None)
+        return data
+
     stale = []
     for path, want in build(args.njqa).items():
         have = path.read_text() if path.is_file() else ""
         if args.check:
-            # The commit in the header moves; compare the payload, not the comment.
-            if json.loads(have or "{}") != json.loads(want):
+            if payload(have) != payload(want):
                 stale.append(path)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
