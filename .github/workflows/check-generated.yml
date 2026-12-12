@@ -1,0 +1,25 @@
+name: check-generated
+
+# Three bugs cost a day each, and all three were in the generated files rather than in an app:
+# an unclosed plugins block, a missing defaultConfig, and `package in.nijatva.x` where `in` is a
+# Kotlin keyword. This runs before the build so the next one is caught in seconds, not hours.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The generated files are well formed
+        run: python3 tools/check-generated-app.py .
