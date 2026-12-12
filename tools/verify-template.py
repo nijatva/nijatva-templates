@@ -17,21 +17,38 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-EXPECTED = {
-    "compose": [
-        "app/src/main/kotlin/in/nijatva/clock/MainActivity.kt",
-        "app/src/main/kotlin/in/nijatva/clock/ui/Theme.kt",
-        "app/src/main/kotlin/in/nijatva/clock/ui/PrivacyBanner.kt",
-    ],
-    "java-view": [
-        "app/src/main/java/in/nijatva/clock/MainActivity.java",
-        "app/src/main/java/in/nijatva/clock/ui/Theme.java",
-        "app/src/main/java/in/nijatva/clock/ui/PrivacyBanner.java",
-        "app/src/main/res/layout/activity_main.xml",
-    ],
-}
+def expected_for(case: Path) -> dict[str, list[str]]:
+    """Build the expected paths from the case file.
+
+    The old version hardcoded in/nijatva/clock, so every case except clock-compose failed
+    with "expected file missing" even when the render was correct.
+    """
+    data: dict[str, str] = {}
+    for line in case.read_text().splitlines():
+        if ":" in line and not line.lstrip().startswith("#"):
+            k, v = line.split(":", 1)
+            data[k.strip()] = v.strip().strip('"').strip("'")
+
+    prefix = data.get("package_prefix", "in.nijatva")
+    slug = data.get("slug", "app")
+    pkg = (prefix + "." + slug).replace(".", "/")
+
+    return {
+        "compose": [
+            f"app/src/main/kotlin/{pkg}/MainActivity.kt",
+            f"app/src/main/kotlin/{pkg}/ui/Theme.kt",
+            f"app/src/main/kotlin/{pkg}/ui/PrivacyBanner.kt",
+        ],
+        "java-view": [
+            f"app/src/main/java/{pkg}/MainActivity.java",
+            f"app/src/main/java/{pkg}/ui/Theme.java",
+            f"app/src/main/java/{pkg}/ui/PrivacyBanner.java",
+            "app/src/main/res/layout/activity_main.xml",
+        ],
+    }
 SHARED = [
-    "copier.yml", "settings.gradle.kts", "gradle.properties", "build.gradle.kts",
+    # copier.yml is the template config; copier does not copy it into the output.
+    "settings.gradle.kts", "gradle.properties", "build.gradle.kts",
     "app/build.gradle.kts", "app/src/main/AndroidManifest.xml",
     "app/src/main/res/values/colors.xml", "app/src/main/res/values/dimens.xml",
     "app/src/main/res/values/nj_strings.xml", "app/src/main/res/values/strings.xml",
@@ -71,7 +88,8 @@ def main() -> int:
     for line in args.case.read_text().splitlines():
         if line.startswith("ui_framework:"):
             ui = line.split(":", 1)[1].strip()
-    missing = [p for p in SHARED + EXPECTED[ui] if not (dst / p).is_file()]
+    expected = expected_for(args.case)[ui]
+    missing = [p for p in SHARED + expected if not (dst / p).is_file()]
     stray = [p for p in ("compose", "java-view") if (dst / p).exists()]
     if missing or stray:
         for p in missing:
