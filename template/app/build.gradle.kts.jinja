@@ -4,11 +4,14 @@ plugins {
 {% if ui_framework == 'compose' %}
     id("org.jetbrains.kotlin.plugin.compose")
 {% endif %}
-    
+}
+
 android {
     namespace = "{{ package_prefix }}.{{ slug }}"
     compileSdk = 35
     buildToolsVersion = "35.0.0"
+
+    defaultConfig {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
