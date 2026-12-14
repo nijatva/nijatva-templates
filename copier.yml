@@ -166,8 +166,9 @@ signing_cert_sha256:
     SHA-256 of the signing certificate this app pins, 64 lowercase hex. Per app, never
     organisation-wide — the index holds two certificates today (RELEASE-POLICY.md 4).
     Known values:
-      32ef7fb704c1ad0666a0177dd69d81167797963d45297e1b06523bedf1d5927d  CN=Vasudev Dangaya, O=Nijatva Photo Editor
-      728f28ac5f8766cbf804cb05eaf95a98e858883f784ba85c90a16217e98620d9  CN=MyDialer, OU=Vasudev, O=Vasudev
+      a57ae4b819c190eecd710c0a37e078e3052198c6ae795ac03057237c9f81a6ce  CN=Nijatva, O=Nijatva  (the suite key, 14 December 2026)
+      32ef7fb704c1ad0666a0177dd69d81167797963d45297e1b06523bedf1d5927d  CN=Vasudev Dangaya, O=Nijatva Photo Editor  (retired)
+      728f28ac5f8766cbf804cb05eaf95a98e858883f784ba85c90a16217e98620d9  CN=MyDialer, OU=Vasudev  (retired)
     Empty is allowed and fails closed: the app builds, the release job refuses to publish.
   validator: >-
     {% if signing_cert_sha256 and not (signing_cert_sha256 | regex_search('^[0-9a-f]{64}$')) %}
